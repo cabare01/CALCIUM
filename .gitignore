@@ -2,6 +2,7 @@ data
 scripts/__pycache__
 *.pyc
 
-summaries
+summaries/
 
-logs
+logs/*.err
+logs/*.out
