@@ -463,4 +463,4 @@ The pipeline was rebuilt after the 2026-11-01 audit (v1 → v3), not patched. Th
 
 **Data and prior analysis**
 - Paudel, S. (2022). PhD dissertation: "Analysis of Calcium Activity During Early Neural Development", William & Mary.
-- Paudel, S., et al. unpublished data.
+- Paudel, S., et al. unpublished data: "In Vivo Analysis of Calcium Activity During Early Neural Development"
