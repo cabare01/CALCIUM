@@ -1,5 +1,5 @@
 # CALCIUM: wavelet analysis of calcium activity in the early *Xenopus* neural plate
-An HPC pipeline that turns single-cell calcium-imaging traces from 179 *Xenopus laevis* embryos into time–frequency (continuous wavelet) features. 
+A semi-automated HPC pipeline that turns single-cell calcium-imaging traces from 179 *Xenopus laevis* embryos into time–frequency (continuous wavelet) features. 
 It then tests each cell against a red-noise null, maps the results onto a common template of the neural plate, and compares them with the event-based peak-detection results from the same cells.
 The pipeline runs on the William & Mary HPC cluster (Bora/Hima) under Slurm, in a specifically created conda environment.
 
@@ -89,17 +89,20 @@ Shared code: `scripts/embryo_ref.py` normalises embryo names across file types a
 ```
 CALCIUM/
 ├── README.md
+├── WORKFLOW.md                          # who did what (me / AI agent / Slurm) and how to reproduce it
 ├── wavelet-analysis.yml                 # conda env, version-pinned (+ rebuild instructions)
 ├── wavelet-analysis.lock.txt            # conda explicit list: exact builds + md5
 ├── wavelet-analysis.pip-requirements.txt  # PyWavelets 1.9.0, hash-pinned
-├── PROJECT_PLAN_spectral_next_steps.md  # analysis plan, steps 0–7, decision rules
-├── PROJECT_SUMMARY_for_Claude_chat.md   # full methods + results summary with status labels
+├── summaries/
+│   ├── PROJECT_PLAN_spectral_next_steps.md  # analysis plan, steps 0–7, decision rules
+│   └── PROJECT_SUMMARY_for_Claude_chat.md   # full methods + results summary with status labels
 ├── data/
 │   └── group_tables/                    # stage 3 output (cell-level *_CW, embryo-level *_EW)
 ├── logs/
 │   ├── calcium_iii_*_YYYY-MM-DD.md      # dated audit and change notes (the project log)
 │   ├── audit_v3-594346.txt              # stage 2 audit of the production run
-│   └── <job>-<jobid>.{out,err}          # Slurm logs of every production job
+│   ├── audit_v3_per_embryo.csv          # stage 2 audit, one row per embryo
+│   └── <job>-<jobid>.{out,err}          # Slurm logs (written here at run time; not tracked in git)
 └── scripts/
     ├── embryo_ref.py                    # embryo-name normalisation + group lookup
     ├── embryo_inventory.py              # read-only inventory of input files per embryo
@@ -222,7 +225,7 @@ S=~/CALCIUM/scripts
 RUN=$S/analysis_common/run_step.sbatch      # generic wrapper: runs $CMD in the env
 ```
 
-> **Paths.** Scripts default to the original author's cluster paths (`/sciclone/home/cabare01/...`), and `#SBATCH --output` paths and email addresses are hard-coded. To run under another account, override the output paths with environment variables (below), and pass `--output=`/`--error=`/`--mail-user=` to `sbatch`.
+> **Paths.** Scripts default to the original author's cluster paths, and `#SBATCH --output` paths and email addresses are hard-coded. To run under another account, override the output paths with environment variables (below), and pass `--output=`/`--error=`/`--mail-user=` to `sbatch`.
 >
 > | Variable | Default | Read by |
 > |---|---|---|
@@ -307,8 +310,6 @@ sbatch $S/step6_figures/pdt_wavelet_panels.sbatch
 
 ## 8. Method parameters
 
-Preprocessing follows the PDT study wherever that study defines a choice.
-
 | Step | Setting |
 |---|---|
 | Track filter | ≥100 frames |
@@ -328,7 +329,7 @@ Preprocessing follows the PDT study wherever that study defines a choice.
 | Combined maps | CNPUs supported by ≥2 embryos |
 | Statistics | PDT-study rule (two-sided K-S + Cohen's d, Bonferroni; significant = p_adj < 0.05 **and** \|d\| > 0.2), plus embryo-level tests alongside it |
 
-**Exclusions.** `180405SP_E4` and `200114SP_E1` (S13) are excluded from mapping for the time being. Their boundary files come from a different recording than their traces (registration R² = 0.26 and 0.09), so I am working to determine where the right versions of those files may be. They remain in the spectral and red-noise tables, flagged `MappingExcluded`.
+**Exclusions.** `180405SP_E4` and `200114SP_E1` (both stage 13 embryos) are excluded from mapping for the time being. Their boundary files come from a different recording than their traces (registration R² = 0.26 and 0.09), so I am working to determine where the right versions of those files may be. They remain in the spectral and red-noise tables, flagged `MappingExcluded`.
 
 ---
 
@@ -397,8 +398,6 @@ Status labels: **Established** (validated, embryo-level) · **Preliminary** (emb
 | **Event-vs-spectral agreement depends on the PDT** (section 9.3) | Preliminary |
 | Anterior-high dominant-frequency pattern in all four groups' maps | Not interpreted: many spectra are noise-like, so frequency maps may track signal-to-noise rather than rhythm |
 
-### Public-facing output
-
 | Image panel | What it shows | Script |
 |---|---|---|
 | Fig 1 | One cell: ΔF/F trace, wavelet power with the cone of influence, time-averaged spectrum and its six features | `rednoise_bandpower_figures.py` |
@@ -408,21 +407,21 @@ Status labels: **Established** (validated, embryo-level) · **Preliminary** (emb
 
 ---
 
-## 11. Milestones
+## 11. Implementation
 
-| Date | Milestone | Evidence |
-|---|---|---|
-| 2026-10-26 | Repository created; MATLAB wavelet methods ported to Python/Slurm; spectral-table audit | Commit `5ff66d1`; `logs/calcium_iii_matlab_to_slurm_port_2026-10-26.md` |
-| 2026-10-27 | PyWavelets port; extreme-power and gap audit | `logs/calcium_iii_pywavelets_port_2026-10-27.md` |
-| 2026-10-28 → 30 | Stage 0 raw-file cleanup for all four groups | Slurm 573553, 577774–577776 |
-| 2026-11-01 | Full pipeline audit: 5 methodological problems found | `logs/calcium_iii_pipeline_audit_2026-11-01.md` |
-| 2026-11-02 | v3 fixes; production wavelet run, audit (0 issues), maps | Slurm 594314–594317, 594346, 596374–596378; `logs/calcium_iii_v2_pipeline_changes_2026-11-02.md` |
-| 2026-11-03 | Audit of the PDT data: 100% join to mapped cells | `logs/calcium_iii_pdt_data_audit_2026-11-03.md` |
-| 2026-11-03 → 04 | Red-noise test (pilot + 4 group jobs), FDR, rhythmic maps; SfN poster figures | Slurm 598279, 598337–598340, 600250; `logs/calcium_iii_rednoise_audit_2026-11-04.md` |
-| 2026-11-05 | Environment pinned exactly (lock file + hashed pip requirements) | Commit `3cb8e08` |
-| 2026-11-08 | PDT ↔ wavelet comparison panels | Slurm 608104 |
+| Milestone | Evidence |
+|---|---|
+| Repository created; MATLAB wavelet methods ported to Python/Slurm; spectral-table audit | Commit `5ff66d1`; `logs/calcium_iii_matlab_to_slurm_port_2026-10-26.md` |
+| PyWavelets port; extreme-power and gap audit | `logs/calcium_iii_pywavelets_port_2026-10-27.md` |
+| Stage 0 raw-file cleanup for all four groups | Slurm 573553, 577774–577776 |
+| Full pipeline audit: 5 methodological problems found | `logs/calcium_iii_pipeline_audit_2026-11-01.md` |
+| v3 fixes; production wavelet run, audit (0 issues), maps | Slurm 594314–594317, 594346, 596374–596378; `logs/calcium_iii_v2_pipeline_changes_2026-11-02.md` |
+| Audit of the PDT data: 100% join to mapped cells | `logs/calcium_iii_pdt_data_audit_2026-11-03.md` |
+| Red-noise test (pilot + 4 group jobs), FDR, rhythmic maps; figures | Slurm 598279, 598337–598340, 600250; `logs/calcium_iii_rednoise_audit_2026-11-04.md` |
+| Environment pinned exactly (lock file + hashed pip requirements) | Commit `3cb8e08` |
+| PDT ↔ wavelet comparison panels | Slurm 608104 |
 
-**Responding to feedback.** The pipeline was rebuilt after the 2026-11-01 audit (v1 → v3), not patched. The results interpretation was revised after the red-noise test: the earlier "quasi-periodic ~80–100 s component" was withdrawn because the data didn't support it. Each change is recorded in a dated note in `logs/`.
+The pipeline was rebuilt after the 2026-11-01 audit (v1 → v3), not patched. The results interpretation was revised after the red-noise test: the earlier "quasi-periodic ~80–100 s component" was withdrawn because the data didn't support it. Each change is recorded in a dated note in `logs/`.
 
 ---
 
@@ -455,5 +454,5 @@ Status labels: **Established** (validated, embryo-level) · **Preliminary** (emb
 - Liberation Sans fonts (bundled in `scripts/step6_figures/fonts/`), SIL Open Font License.
 
 **Data and prior analysis**
-- Paudel, S. (2022). PhD dissertation, William & Mary.
-- Paudel, S., et al. *In vivo analysis of calcium activity during early neural development* (manuscript in preparation).
+- Paudel, S. (2022). PhD dissertation: "Analysis of Calcium Activity During Early Neural Development", William & Mary.
+- Paudel, S., et al. unpublished data.
