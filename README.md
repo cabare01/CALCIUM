@@ -36,6 +36,7 @@ This project adds a complementary layer. It runs a **continuous wavelet transfor
 The results are mapped onto the same CNP with the same method as the PDT study, so the two analyses can be compared cell by cell.
 
 **Groups** (membership specified by `Embryo_Ref_Table.csv`):
+
 | Group | Stage | Vitelline membrane | Embryos | Template |
 |---|---|---|---|---|
 | `S13` | 13 | intact | 46 | Stage 14 Sox2 |
@@ -48,6 +49,8 @@ The results are mapped onto the same CNP with the same method as the PDT study, 
 ---
 
 ## 2. Pipeline overview
+
+```mermaid
 flowchart TD
     A["Tracked traces<br/>*Not_self_Merged.csv<br/>(179 embryos)"] --> P0["Stage 0 · raw_prep<br/>drop unused tracking columns"]
     P0 --> P1["Stage 1 · wavelets<br/>preprocess → CWT → features<br/>1 job per group"]
@@ -66,6 +69,7 @@ flowchart TD
 ```
 
 Each stage is a standalone script with its own Slurm wrapper. It reads the previous stage's output from disk and writes to a new versioned folder, so any stage can be rerun on its own.
+
 | # | Stage | Script(s) | Slurm wrapper | Parallelism | Resources requested |
 |---|---|---|---|---|---|
 | 0 | Raw-file cleanup (one-time) | `scripts/raw_prep/preprocess_stage_*.py` | `preprocess_stage_*.sbatch` (×4) | 1 job per group | 1 CPU, 5 GB, 3 h |
@@ -80,6 +84,7 @@ Each stage is a standalone script with its own Slurm wrapper. It reads the previ
 | 5d | Rhythmic-fraction maps | `scripts/step1_rhythmicity/rhythmic_fraction_maps.py` | `run_step.sbatch` | after 4 and 5b | 2 CPUs, 32 GB, 6 h |
 | 6a | Summary-level figures | `scripts/step6_figures/rednoise_bandpower_figures.py` | `run_step.sbatch` | after 4 and 5 | 2 CPUs, 32 GB, 6 h |
 | 6b | PDT ↔ wavelet panels | `scripts/step6_figures/pdt_wavelet_panels.py`, `pdt_wavelet_panels_styled.py` | `pdt_wavelet_panels.sbatch` | after 3 and 5b | 2 CPUs, 64 GB, 4 h |
+
 Shared code: `scripts/embryo_ref.py` normalises embryo names across file types and reads group membership. `scripts/analysis_common/common.py` holds paths, group definitions, the CNPU method, multiple-testing corrections and the plot style.
 
 ---
@@ -125,6 +130,7 @@ CALCIUM/
 ## 4. Inputs
 
 The raw data are unpublished and too large for GitHub (the PDT outputs alone are ~52 GB). They are on the W&M cluster under `/sciclone/data10/cabare01` (`~/data10`), and access is through the Saha lab. **The pipeline never modifies these inputs**, apart from the one-time column cleanup in stage 0.
+
 | Input | Location | Format | Used by |
 |---|---|---|---|
 | Group membership (authoritative) | `data10/Embryo_Ref_Table.csv` | Columns `Stage 13`, `Stage_13_dev`, `Stage_14`, `Stage_14_dev`; 46/46/46/41 embryos | all stages |
@@ -141,6 +147,7 @@ Imaging: nominally 0.33 Hz; the measured frame interval is 2.5–4.5 s (median 3
 ## 5. Outputs
 
 Each production run writes to a new versioned folder (`HPC_spectral_v3`, `mapping_v3`, `analysis_v3/<step>/`). Existing outputs are never overwritten, and the scripts refuse to write into a non-empty output folder. Large outputs are kept on cluster scratch (`/sciclone/scr10/cabare01`, `~/scr10`).
+
 | Stage | Output | Location | Contents |
 |---|---|---|---|
 | 1 | `run_manifest.json` | `data10/HPC_spectral_v3/<group>/` | Every parameter, package version, input file and git commit |
@@ -347,6 +354,7 @@ sbatch $S/step6_figures/pdt_wavelet_panels.sbatch
 | Join to PDT per-cell tables | 100% of 191,527 mapped cells have a PDT row |
 | Rhythmic-fraction maps self-check | Reproduces the production `mapping_v3` maps exactly |
 | Red-noise observed-spectrum check | Recomputed spectra equal `SpectralLibrary.npz` for every embryo |
+
 The full audit trail is in `logs/calcium_iii_*.md`. The 2026-11-01 audit of the first (v1) pipeline found five problems: frequencies above Nyquist, scale-biased power, CWT across spliced segments, mis-grouped embryos, and two wrong boundary files. All five were fixed in v3 and re-audited.
 
 ### 9.2 Compute benchmarks (production v3 run)
