@@ -20,7 +20,7 @@ The pipeline runs on the William & Mary HPC cluster (Bora/Hima) under Slurm, in 
 8. [Method parameters](#8-method-parameters)
 9. [Validation and benchmarking](#9-validation-and-benchmarking)
 10. [Results and reporting](#10-results-and-reporting)
-11. [Milestones](#11-milestones)
+11. [Implementation](#11-milestones)
 12. [Known limitations](#12-known-limitations)
 13. [Citations](#13-citations)
 
